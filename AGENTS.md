@@ -18,7 +18,7 @@ Go-программа для общения с USB-адаптером **OP-COM U
   - `make web-logs`, `make down`, `make shell`
 - Единственный последовательный порт `/dev/ttyUSB0` внутри контейнера. **Не запускай два процесса с портом одновременно** (перед `make probe` останови `web`: `docker compose stop web`).
 - Устройство пробрасывается в compose по symlink из `/dev/serial/by-id/usb-AUTO-M3_Ltd._OP-COM_USB_V2_OP-COMV2-if00-port0` → `/dev/ttyUSB0`. На хосте номер `ttyUSB*` и `usbipd` BUSID могут меняться при каждом переподключении.
-- В WSL2 (Windows) устройство пробрасывается через usbipd-win. Найти BUSID: `"/mnt/c/Program Files/usbipd-win/usbipd.exe" list` (ищи `0403:6001`), затем `... attach --wsl Ubuntu --busid <BUSID>`. После переподключения устройства контейнер `web` надо пересоздать (`docker compose up -d --force-recreate web`), чтобы он увидел новый device node.
+- В WSL2 (Windows) устройство пробрасывается через usbipd-win. Найти BUSID: `"/mnt/c/Program Files/usbipd-win/usbipd.exe" list` (ищи `0403:6001`), затем `... attach --wsl Ubuntu --busid <BUSID>`. После переподключения устройства контейнер `web` надо пересоздать (`docker compose up -d --force-recreate web`), чтобы он увидел новый device node. Подробная инструкция со всеми проблемами: **`docs/WSL_USB.md`**.
 
 ## Критичные особенности протокола (уже проверено)
 

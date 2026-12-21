@@ -43,6 +43,7 @@ make web-bg
 # открыть http://localhost:8080, нажать «ID адаптера» (payload AB)
 ```
 
+- Windows + WSL2: см. подробную инструкцию [`docs/WSL_USB.md`](docs/WSL_USB.md) — `usbipd list` → `usbipd attach --wsl Ubuntu --busid <BUSID>`.
 - Если OP-COM отвечает, на `AB` придёт `0E 00 EB 4F 49 31 32 33 34 35 36 2D 31 32 33 34 BD` (ASCII `OI123456-1234`).
 - Если ответа нет — см. `docs/HANDOFF.md` (раздел про зависание и полный сброс питания USB + OBD).
 - Перед `make probe` останови `web` (`docker compose stop web`): порт может быть открыт только одним процессом.

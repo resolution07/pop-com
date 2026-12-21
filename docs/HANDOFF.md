@@ -192,6 +192,8 @@ docker run --rm --privileged -v /dev/serial/by-id:/dev/serial/by-id:ro -v /sys:/
 
 ## 6. Перенос на ноутбук (чек-лист)
 
+> Проброс USB в WSL (usbipd-win, BUSID, ttyUSB, пересоздание контейнера, частые ошибки) подробно описан в отдельном файле: **`docs/WSL_USB.md`**.
+
 1. Клонировать репозиторий:
    ```bash
    git clone git@github.com:resolution07/pop-com.git
