@@ -1,1 +1,3 @@
 bin/
+programmer/firmware/
+*.backup.hex

@@ -18,6 +18,7 @@ Go-программа для общения с USB-адаптером **OP-COM U
   - `make build` — собрать `bin/pop-com`
   - `make test` — `go test ./...` в dev-контейнере
   - `make probe` — диагностический CLI (`cmd/probe`)
+  - `make picprog ARGS="info"` — ICSP-программатор PIC18F458 через Arduino Uno (`cmd/picprog`, сервис `prog` в compose; пробрасывает OP-COM `/dev/ttyUSB0` и Arduino `${ARDUINO_DEVICE:-/dev/ttyACM0}`). **Перед запуском останови `web`** — оба открывают `/dev/ttyUSB0`.
   - `make web-bg` — поднять веб-оболочку на `http://localhost:8080` (порт проброшен и доступен с Windows)
   - `make web-logs`, `make down`, `make shell`
 - Единственный последовательный порт `/dev/ttyUSB0` внутри контейнера. **Не запускай два процесса с портом одновременно** (перед `make probe` останови `web`: `docker compose stop web`).
@@ -54,7 +55,13 @@ Go-программа для общения с USB-адаптером **OP-COM U
 - На ноутбуке (в машине) пользователь попробовал `OCFlash.exe` из Vaux-Com 2014: дважды «прошивка успешна», но адаптер после перезагрузки всё равно молчит. FTDI живой (`0403:6001`, передача на 500000 бод проверена), но PIC не выходит на связь.
 - Найдены прошивки `FW159.hex` (и 1.33–1.45) из образа Vaux-Com 2014, распакованы на ноутбуке в `C:\Users\user\Desktop\opcom_flash\`. В `FW159.hex` у `CONFIG4L` (`0x300006`) `LVP=0` → нужен **HV ICSP** (VPP 9..13.25 В на MCLR/VPP, pin 18 TQFP-44), `WDTEN=0` (watchdog отключён — вероятно, поэтому PIC завис и сам не вышел из состояния).
 - Полный сброс питания USB (и проверка на заведённой машине) не помогли. Предыдущая гипотеза про питание от OBD не подтвердилась как причина.
-- **План восстановления — ICSP-программатор (Arduino/ESP32 самодельный или PICkit) + прошивка `FW159.hex`.** PIC на плате: `PIC18F458 -1/PT` (TQFP-44): MCLR/VPP pin 18, PGC pin 16, PGD pin 17, PGM pin 15, VDD pins 7/28, VSS pins 6/29. Подробности, распиновка, схема VPP-ключа, предохранители и чек-лист: **`programmer/README.md`**.
+- **План восстановления — ICSP-программатор + прошивка `FW159.hex`.** Выбран **Arduino Uno** (5 В логика): D2=PGC, D3=PGD, D4=VPP-ключ, D5=MCLR-low-side. PIC на плате: `PIC18F458 -1/PT` (TQFP-44): MCLR/VPP pin 18, PGC pin 16, PGD pin 17, PGM pin 15, VDD pins 7/28, VSS pins 6/29. Подробности, схема VPP-ключа и чек-лист: **`programmer/README.md`**.
+- **Инструменты ICSP уже написаны, но на реальном железе ещё не проверялись:**
+  - `programmer/arduino/icsp_uno/icsp_uno.ino` — скетч Arduino Uno (компилируется через `avr-g++`/`arduino-core-avr`, без предупреждений); команды `PING/ENTER/EXIT/R/W/C/I/P/E`, XOR-checksum, прямые PORTD-операции.
+  - `cmd/picprog` — Go-утилита: `info`, `dump -out backup.hex`, `erase`, `flash -hex FW159.hex -backup backup.hex`, `verify -hex FW159.hex`. Сама открывает OP-COM-порт и управляет DTR/RTS (false = PIC в сбросе, true = отпущен перед ENTER), проверяет Device ID PIC18F458.
+  - `internal/ihex` — Intel HEX парсер/писатель (+ тесты), `internal/picprog` — протокол к Arduino.
+  - `compose.yaml` сервис `prog`, `Makefile` цель `picprog`: `make picprog ARGS="info"` (перед этим `docker compose stop web`, Arduino должен быть в WSL как `/dev/ttyACM0` или задать `ARDUINO_DEVICE`).
+- Важные находки/исправления спецификации DS39576C: `BSF EECON1, WREN` = `0x84A6` (бит 2; в таблицах 3-2/3-4 опечатка `0x86A6` = WRERR); EEPROM в HEX по адресу `0xF00000..0xF000FF` (не `0x0F0000`); чтение config/ID — через `setTBLPTR` на каждый байт + Table Read без инкремента; flash — `TBLRD *+` после установки указателя.
 - Веб-оболочка, API и WebSocket работают; при молчащем адаптере транзакции просто имеют пустой RX.
 
 ## Карта кода
@@ -63,13 +70,17 @@ Go-программа для общения с USB-адаптером **OP-COM U
 cmd/pop-com/main.go        # исходный ping-пример (не основной)
 cmd/popcom-web/main.go     # HTTP-сервер: env POPCOM_ADDR/POPCOM_PORT/POPCOM_BAUD
 cmd/probe/main.go          # диагностический CLI (ID, AA, 74, startup, ECU init/request)
+cmd/picprog/main.go        # ICSP-программатор PIC18F458 через Arduino (info/dump/erase/flash/verify)
 internal/opcom/frame.go    # Checksum, Encode, ParseFrames, ParseHex (+ тесты в frame_test.go)
 internal/server/server.go  # Service (порт, DTR/RTS, обмен, история), REST API, WebSocket hub
 internal/server/index.html # веб-интерфейс (go:embed), обновляется по /api/ws
+internal/ihex/             # Intel HEX парсер/писатель (+ тесты)
+internal/picprog/          # клиент протокола Arduino ICSP (строки с XOR-checksum)
 docs/HANDOFF.md            # полная история и детали
 docs/WSL_USB.md            # проброс USB в WSL через usbipd-win
 docs/MESSAGE_TO_SELF.md    # шуточное письмо будущему себе
 programmer/README.md       # восстановление PIC18F458: ICSP, прошивки FW159.hex, схема программатора
+programmer/arduino/icsp_uno/icsp_uno.ino  # скетч Arduino Uno (HV ICSP)
 ```
 
 ## API (для агента и UI)
@@ -91,7 +102,13 @@ curl -s -X POST http://localhost:8080/api/send -H 'Content-Type: application/jso
 
 ## Что делать дальше (план)
 
-1. **Восстановить PIC через HV ICSP:** собрать/подключить программатор (Arduino/ESP32 по схеме в `programmer/README.md` или PICkit), сначала **считать** текущий дамп (flash/config/EEPROM), затем стереть и залить `FW159.hex` (flash + config), проверить чтением. После power cycle проверить `AB`/`20 07` на столе (ожидается `OI123456-1234`). Подробный чек-лист — в конце `programmer/README.md`.
+1. **Восстановить PIC через HV ICSP** (подробно — в `programmer/README.md`):
+   - подключить Arduino Uno по схеме (D2=PGC pin16, D3=PGD pin17 через 220–330 Ом; D4=VPP-ключ на MCLR/VPP pin18; D5=MCLR-low-side; GND общий; питание платы — её USB);
+   - загрузить `programmer/arduino/icsp_uno/icsp_uno.ino`, скопировать `FW159.hex` в `programmer/firmware/`, остановить `web`;
+   - `make picprog ARGS="info"` → ожидается `PIC18F458 detected` (DEVID2=0x08, DEVID1=011x xxxx); если FF/00 — проверить VPP 9..13.25 В, PGC/PGD, GND, питание;
+   - `make picprog ARGS="dump -out backup.hex"` → сохранить текущий дамп;
+   - `make picprog ARGS="flash -hex programmer/firmware/FW159.hex -backup backup_before_flash.hex"` → стереть/записать/проверить;
+   - отключить программатор, проверить `AB`/`20 07` на столе через `make web-bg`.
 2. Если адаптер ожил — **аккуратно** (пауза 20–50 мс между командами, read timeout 20 мс) просканировать однобайтные команды `01 00 XX CS`, сохраняя полный вывод в файл; найти все команды адаптера и расшифровать payload `EA 01 64`, `B4 75 00` (возможно, версия/напряжение/статус).
 3. Подключить адаптер к OBD-II Vectra B (зажигание включено), в UI/через API отправить startup → ECU init (`02 81 11 F1 81 04`) → запросы данных (`01 82 11 F1 21 01 A6`), смотреть реальные ответы ECU (кадры длиннее 6 байт, как 64-байтный пример) и логировать их.
 4. По мере накопления дампов добавить декодирование параметров Vectra B (в opencom есть пример для Astra G: RPM, ОЖ, напряжение и т.д.).

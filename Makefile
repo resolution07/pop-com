@@ -1,7 +1,7 @@
 COMPOSE ?= docker compose
 SERVICE ?= dev
 
-.PHONY: build tidy test run probe web web-bg web-logs shell down
+.PHONY: build tidy test run probe picprog web web-bg web-logs shell down
 
 build:
 	$(COMPOSE) run --rm --build $(SERVICE) go build -o bin/pop-com ./cmd/pop-com
@@ -17,6 +17,11 @@ run:
 
 probe:
 	$(COMPOSE) run --rm $(SERVICE) go run ./cmd/probe
+
+# Пример: make picprog ARGS="info"
+#         make picprog ARGS="flash -hex programmer/firmware/FW159.hex -backup backup.hex"
+picprog:
+	$(COMPOSE) run --rm prog $(ARGS)
 
 web:
 	$(COMPOSE) up --build web

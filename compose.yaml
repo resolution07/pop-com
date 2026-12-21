@@ -37,6 +37,23 @@ services:
       POPCOM_BAUD: "500000"
     command: ["go", "run", "./cmd/popcom-web"]
 
+  prog:
+    build:
+      context: .
+      args:
+        USER_UID: ${UID:-1000}
+        USER_GID: ${GID:-1000}
+    image: pop-com-dev
+    working_dir: /src
+    volumes:
+      - .:/src
+      - go-mod-cache:/home/dev/go/pkg/mod
+      - go-build-cache:/home/dev/.cache/go-build
+    devices:
+      - "/dev/serial/by-id/usb-AUTO-M3_Ltd._OP-COM_USB_V2_OP-COMV2-if00-port0:/dev/ttyUSB0"
+      - "${ARDUINO_DEVICE:-/dev/ttyACM0}:/dev/ttyACM0"
+    entrypoint: ["go", "run", "./cmd/picprog"]
+
 volumes:
   go-mod-cache:
   go-build-cache:

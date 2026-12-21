@@ -268,3 +268,20 @@ docker compose run --rm dev go vet ./...
 - Составлен план DIY ICSP-программатора на Arduino/ESP32 (или PICkit): распиновка ICSP, схема VPP-ключа на PNP+NPN, порядок включения VPP/VDD, чтение дампа → стирание → запись `FW159.hex` → проверка. Чек-лист прогресса — в конце `programmer/README.md` (пока не отмечены пункты «определить корпус PIC и площадки ICSP», «собрать программатор», «сделать скетч/утилиту», «залить FW159.hex», «проверить AB/20 07», «проверить на Vectra B»).
 
 Следующий шаг — ICSP-программатор и прошивка PIC. После оживления адаптера — осторожные проверки (см. раздел 7) и подключение к Vectra B.
+
+---
+
+## 10. Реализация ICSP-программатора (Arduino Uno + picprog)
+
+- Выбран **Arduino Uno** (5 В логика). PIC на плате: `PIC18F458 -1/PT` → TQFP-44.
+- Написан скетч `programmer/arduino/icsp_uno/icsp_uno.ino` (проверен компиляцией `avr-g++` с `arduino-core-avr`, без предупреждений; на живом PIC ещё не проверялся):
+  - пины Uno: D2=PGC (RB6 pin 16), D3=PGD (RB7 pin 17), D4=VPP-ключ (HIGH = +12В на MCLR/VPP pin 18), D5=MCLR low-side (HIGH = прижать MCLR к GND); общая земля с OP-COM;
+  - питание OP-COM остаётся от его USB; `cmd/picprog` открывает OP-COM порт (500000) и управляет DTR/RTS: false/false держит PIC в сбросе (пока подключаем/отключаем провода), true/true отпускает перед ENTER; после EXIT скетч переводит PGC/PGD в high-Z (важно: RB6/RB7 также идут на реле), затем OP-COM снова в сброс;
+  - HV ICSP: MCLR low-side → PGC/PGD low output → break-before-make → VPP high (~12В) → задержки; выход из режима: VPP off, PGC/PGD high-Z, импульс сброса;
+  - реализованы Table Read (flash построчно `1001`, config/ID/DeviceID побайтно `1000`), EEPROM read `0010`, bulk erase (`E [option]`, 0x80 chip / 0x81 EEPROM), запись flash в single-panel режиме (`3C0006=0`; 3×`1101` + `1111` + NOP с удержанием SCLK P9 2 мс), запись ID (0x200000), config (0x300000..0x30000D, LSB для чётных / MSB для нечётных, GOTO 0x100000), EEPROM (55/AA unlock, задержка 20 мс).
+  - Исправления к DS39576C: `WREN` — бит 2 (`0x84A6`), в таблицах 3-2/3-4 опечатка `0x86A6` (это WRERR); EEPROM в HEX по `0xF00000..0xF000FF` (в старом README было 0x0F0000 — исправлено); `P11` для erase/EEPROM — задержка 100/20 мс.
+- Написан Go-инструмент `cmd/picprog`: `info`, `dump -out file.hex`, `erase`, `verify -hex file.hex`, `flash -hex FW159.hex -backup backup.hex`. Логика: проверка Device ID (`0x3FFFFE/0x3FFFFF`: ожидается DEVID2=0x08, DEVID1&0xE0=0x60), стирание, запись flash (пропуск FF-чанков), ID, EEPROM (не-FF байты), config, обратное чтение и сверка. `-opcom /dev/ttyUSB0` — удержание/отпускание MCLR через DTR/RTS; `-arduino /dev/ttyACM0` — порт Arduino (115200).
+- `internal/ihex` — парсер/писатель Intel HEX (`extended linear address`, checksum, Region/HasNonFF), есть unit-тесты; `internal/picprog` — клиент линейного протокола к Arduino (`<payload>*<XOR>\n`).
+- В `compose.yaml` добавлен сервис `prog` (OP-COM by-id → `/dev/ttyUSB0`, Arduino `${ARDUINO_DEVICE:-/dev/ttyACM0}` → `/dev/ttyACM0`), в `Makefile` — `make picprog ARGS="info"` (перед запуском остановить `web`).
+- Прошивка `FW159.hex` в репозиторий не коммитится (`programmer/firmware/` в `.gitignore`); пользователь копирует её с ноутбука (`C:\Users\user\Desktop\opcom_flash\Firmwarefiles\FW159.hex`).
+- **Следующие шаги:** прозвонить площадки ICSP на плате, собрать VPP-ключ, залить скетч в Arduino, `make picprog ARGS="info"`, затем `dump`, `flash`, `verify`, проверить `AB`/`20 07` на столе.

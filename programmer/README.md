@@ -74,7 +74,7 @@ bootloader. EEPROM-область в них пустая (`FF`).
 Области адресов у всех файлов:
 
 - `0x000000..0x007FFF` — программа (32 КБ);
-- `0x0F0000..0x0F00FF` — EEPROM (в hex `FF`);
+- `0xF00000..0xF000FF` — EEPROM (в hex `FF`);
 - `0x200000..0x200007` — ID locations (`FF`);
 - `0x300000..0x30000D` — configuration bits.
 
@@ -204,22 +204,30 @@ C:\Users\user\Desktop\opcom_flash\
   отдельный low-side ключ может быть не нужен, но лучше иметь контроль
   MCLR мультиметром.
 
-### Вариант A: Arduino Uno/Nano (рекомендуется)
+### Вариант A: Arduino Uno/Nano (рекомендуется, выбран)
 
-5 В логика — самый простой вариант.
+5 В логика — самый простой вариант. **Используем Arduino Uno.**
 
 | Arduino | Подключение |
 |---|---|
-| `D2` | PGC (`RB6`) PIC — через резистор 100..330 Ом |
-| `D3` | PGD (`RB7`) PIC — через резистор 100..330 Ом (пин переключается между output/input для чтения) |
-| `D4` | управление VPP-ключом (через резистор 1 кОм на базу NPN) |
-| `D5` (опционально) | low-side ключ прижатия MCLR к GND (через 1 кОм на базу NPN) |
-| `GND` | GND PIC и GND источника 12 В |
-| `+5В` (опционально) | VDD PIC, если USB платы отключён; либо питать плату от USB |
+| `D2` (PGC) | `RB6` PIC (TQFP-44 pin 16) — через резистор 220..330 Ом |
+| `D3` (PGD) | `RB7` PIC (TQFP-44 pin 17) — через резистор 220..330 Ом (пин переключается между output/input для чтения) |
+| `D4` (VPP) | управление VPP-ключом (через резистор 1 кОм на базу NPN; HIGH = +12В на MCLR/VPP) |
+| `D5` (MCLR_LOW) | управление low-side ключом прижатия MCLR к GND (через 1 кОм на базу NPN; HIGH = тянет MCLR вниз) |
+| `GND` | GND PIC/платы OP-COM и GND источника 12 В (общая земля) |
+
+Питание платы OP-COM: **от собственного USB** (5 В). Не подавать 5 В с Arduino на VDD PIC.
+Прошивка `cmd/picprog` при работе открывает порт OP-COM (`/dev/ttyUSB0`, 500000 бод) и управляет
+линиями `DTR/RTS`:
+- при старте `DTR=false, RTS=false` — транзисторы платы прижимают `MCLR/VPP` к земле, PIC в сбросе (его выводы high-Z, можно безопасно подключать программатор);
+- перед `ENTER` — `DTR=true, RTS=true` (сброс-транзисторы отпускают MCLR), затем Arduino сначала прижимает MCLR к земле, переводит PGC/PGD в output low и только потом подаёт VPP;
+- после `EXIT` Arduino отпускает PGC/PGD в high-Z (важно: RB6/RB7 на плате OP-COM также идут на схему реле, нельзя оставлять их прижатыми к земле при работающей прошивке PIC), снимает VPP, а `picprog` снова ставит `DTR/RTS=false`.
 
 Дополнительно: источник 12 В (лабораторный БП, 12 В адаптер или boost-модуль,
 например MT3608, **обязательно выставить 12 В до подключения к PIC**),
 транзисторы, резисторы, макетка/провода.
+**Не запускать одновременно веб-сервер `web` и `picprog`** — оба открывают `/dev/ttyUSB0`.
+Перед запуском `picprog`: `docker compose stop web` (или `make down`).
 
 ### Вариант B: ESP32
 
@@ -243,29 +251,47 @@ PICkit3 / PICkit4 / SNAP / TL866 с адаптером для PIC18F458 — пр
 
 ---
 
-## 5. Как должна работать прошивка (план реализации)
+## 5. Реализация (готова, требует проверки на реальном железе)
 
-1. **ПК-часть (Go/Python):**
-   - парсит Intel HEX (`FW159.hex`) в образы: flash, config, EEPROM, ID;
-   - проверяет контрольные суммы HEX-записей и размеры областей;
-   - отправляет байты/блоки в Arduino по USB-UART (простой бинарный
-     протокол с ответами/CRC).
-2. **Arduino-скетч:**
-   - бит-банг ICSP на PGC/PGD (частота порядка 50..100 кГц, с запасом по
-     таймингам PIC18);
-   - вход в HV ICSP: VDD → PGC/PGD=0 + MCLR low → VPP=12 В;
-   - команды PIC18 ICSP: чтение/запись flash (блоками по 64 байта),
-     работа с config (`0x300000..`), EEPROM (`0xF00000..`), ID (`0x200000..`);
-   - стирание, программирование, проверка чтением;
-   - вывод статуса/ошибок в Serial (удобно смотреть, если что-то не так).
-3. Точную таблицу 4-битных команд и тайминги PIC18F458 взять из
-   **Microchip Programming Specification** для PIC18FXX8 (в даташите раздел
-   24 — только обзор ICSP; перед реализацией найти отдельный документ
-   `PIC18FXX8 Flash Microcontroller Programming Specification` или
-   свериться с реализацией PICkit2/3/open-source программаторов).
+- `programmer/arduino/icsp_uno/icsp_uno.ino` — скетч Arduino Uno: HV ICSP, команды `PING/ENTER/EXIT/R/W/C/I/P/E`, XOR-checksum строк, прямые PORTD-операции. Проверен компиляцией `avr-g++` (пакет `arduino-core-avr`), на живом PIC ещё не проверялся.
+- `cmd/picprog/main.go` — ПК-утилита (Go): `info`, `dump`, `erase`, `flash`, `verify`.
+  - сама открывает OP-COM-порт (`-opcom /dev/ttyUSB0`, 500000 бод) и управляет его `DTR/RTS` для удержания/отпускания MCLR;
+  - открывает Arduino (`-arduino /dev/ttyACM0`, 115200 бод), ждёт загрузки скетча, проверяет Device ID (`3FFFFE/3FFFFF`: для PIC18F458 ожидается `DEVID2=0x08`, `DEVID1=011x xxxx`);
+  - `flash`: при `-backup` сначала читает текущий flash/ID/config/EEPROM в HEX, затем стирает (`0x80`), при необходимости EEPROM (`0x81`), пишет flash (пропуская чанки `FF`), ID, EEPROM, config, затем читает обратно и сверяет;
+  - `verify`: только чтение и сравнение с HEX;
+  - `dump`: полный дамп в Intel HEX.
+- `internal/ihex` — парсер/писатель Intel HEX (extended linear address, checksum, спарсенные образы) + unit-тесты.
+- `internal/picprog` — клиент линейного протокола к Arduino (строки `<payload>*<XX>\n`, XOR-контроль).
+- `compose.yaml`: сервис `prog` (пробрасывает OP-COM по by-id в `/dev/ttyUSB0` и Arduino `${ARDUINO_DEVICE:-/dev/ttyACM0}` в `/dev/ttyACM0`).
+- `Makefile`: `make picprog ARGS="info"` → `docker compose run --rm prog info`.
 
-Полезно сначала реализовать **только чтение** (flash/config/EEPROM) и
-сравнить с ожидаемым дампом, и только потом переходить к стиранию/записи.
+### Как пользоваться
+
+1. Загрузить `programmer/arduino/icsp_uno/icsp_uno.ino` в Arduino Uno через Arduino IDE (Windows), закрыть Serial Monitor.
+2. Подключить Arduino к ПК; в WSL при необходимости пробросить его через usbipd (как OP-COM), проверить `ls /dev/ttyACM*`.
+3. Скопировать прошивку в проект (не коммитится, см. `.gitignore`):
+   ```bash
+   mkdir -p programmer/firmware
+   cp "/mnt/c/Users/user/Desktop/opcom_flash/Firmwarefiles/FW159.hex" programmer/firmware/FW159.hex
+   ```
+4. Остановить `web` (он держит OP-COM порт): `docker compose stop web`.
+5. Проверить связь и ID:
+   ```bash
+   make picprog ARGS="info"
+   ```
+   Ожидается `PIC18F458 detected` (если `FF FF`/`00 00` — проверить VPP 9..13.25 В на MCLR/VPP pin 18, PGC pin 16, PGD pin 17, GND, питание 5 В).
+6. Сделать бэкап, прошить и проверить:
+   ```bash
+   make picprog ARGS="dump -out backup.hex"
+   make picprog ARGS="flash -hex programmer/firmware/FW159.hex -backup backup_before_flash.hex"
+   make picprog ARGS="verify -hex programmer/firmware/FW159.hex"
+   ```
+7. Отключить провода программатора от платы OP-COM, подключить OP-COM по USB, запустить `make web-bg` и проверить ID `AB` (ожидается `OI123456-1234` или новый серийник).
+
+Если Arduino определяется не как `/dev/ttyACM0`, указать устройство compose-переменной:
+`ARDUINO_DEVICE=/dev/ttyACM1 make picprog ARGS="info"`.
+Если OP-COM порт не `/dev/ttyUSB0` или не нужен, использовать `make picprog ARGS='info -opcom ""'` / `-arduino ...`
+(проброс устройств при этом всё равно должен быть в сервисе `prog`).
 
 ---
 
@@ -354,8 +380,11 @@ PICkit3 / PICkit4 / SNAP / TL866 с адаптером для PIC18F458 — пр
 - [x] Определено, что в `FW159.hex` `LVP=0` → нужен HV ICSP (9..13.25 В)
 - [x] Определить корпус PIC (`PIC18F458 -1/PT` → TQFP-44) и распиновку ICSP (MCLR/VPP 18, PGC 16, PGD 17, PGM 15, VDD 7/28, VSS 6/29)
 - [ ] Найти/прозвонить площадки ICSP на конкретной плате
-- [ ] Собрать VPP-ключ и подключить Arduino/ESP32 (или взять PICkit)
-- [ ] Сделать скетч/утилиту чтения, снять дамп текущего PIC
+- [ ] Собрать VPP-ключ и подключить Arduino Uno (или взять PICkit)
+- [x] Написать скетч для Arduino Uno (`programmer/arduino/icsp_uno/icsp_uno.ino`) — компилируется, на железе не проверен
+- [x] Написать ПК-утилиту `cmd/picprog` + `internal/ihex` + `internal/picprog` (тесты ihex проходят)
+- [ ] Залить скетч в Arduino, проверить `info` (Device ID PIC18F458)
+- [ ] Снять дамп текущего PIC (`dump`)
 - [ ] Залить `FW159.hex`, проверить чтением
 - [ ] Проверить `AB`/`20 07` на столе
 - [ ] При необходимости восстановить EEPROM/серийник
