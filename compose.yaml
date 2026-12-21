@@ -1,0 +1,42 @@
+services:
+  dev:
+    build:
+      context: .
+      args:
+        USER_UID: ${UID:-1000}
+        USER_GID: ${GID:-1000}
+    image: pop-com-dev
+    working_dir: /src
+    volumes:
+      - .:/src
+      - go-mod-cache:/home/dev/go/pkg/mod
+      - go-build-cache:/home/dev/.cache/go-build
+    devices:
+      - "/dev/serial/by-id/usb-AUTO-M3_Ltd._OP-COM_USB_V2_OP-COMV2-if00-port0:/dev/ttyUSB0"
+    command: ["sleep", "infinity"]
+
+  web:
+    build:
+      context: .
+      args:
+        USER_UID: ${UID:-1000}
+        USER_GID: ${GID:-1000}
+    image: pop-com-dev
+    working_dir: /src
+    volumes:
+      - .:/src
+      - go-mod-cache:/home/dev/go/pkg/mod
+      - go-build-cache:/home/dev/.cache/go-build
+    devices:
+      - "/dev/serial/by-id/usb-AUTO-M3_Ltd._OP-COM_USB_V2_OP-COMV2-if00-port0:/dev/ttyUSB0"
+    ports:
+      - "8080:8080"
+    environment:
+      POPCOM_ADDR: ":8080"
+      POPCOM_PORT: "/dev/ttyUSB0"
+      POPCOM_BAUD: "500000"
+    command: ["go", "run", "./cmd/popcom-web"]
+
+volumes:
+  go-mod-cache:
+  go-build-cache:

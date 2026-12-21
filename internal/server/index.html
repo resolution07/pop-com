@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pop-com · OP-COM консоль</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel2: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --tx: #79c0ff;
+    --rx: #7ee787;
+    --ok: #3fb950;
+    --bad: #ff7b72;
+    --warn: #d29922;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .brand .sub { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; flex: 0 0 auto; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(63,185,80,.7); }
+  .dot.err { background: var(--bad); }
+  .status {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    flex: 1 1 320px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .actions { display: flex; gap: 8px; }
+  main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(330px, 390px) minmax(0, 1fr);
+  }
+  .panel { padding: 14px 16px; overflow-y: auto; }
+  .send-panel { border-right: 1px solid var(--border); background: #10151c; }
+  .log-panel { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+  .log-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px 8px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .log-head h2 { margin: 0; }
+  .muted { color: var(--muted); }
+  .mut { color: var(--muted); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, button { font: inherit; }
+  input[type=text], input[type=number], input:not([type]), select {
+    width: 100%;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(88,166,255,.18); }
+  .mono, .bytes, .frame, .preview, .status { font-family: var(--mono); }
+  .tabs { display: flex; gap: 4px; margin-bottom: 4px; }
+  .tab {
+    flex: 1;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .tab.active { background: rgba(88,166,255,.14); color: var(--accent); border-color: rgba(88,166,255,.5); }
+  .preview {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 36px;
+    overflow-wrap: anywhere;
+  }
+  .preview.bad { color: var(--bad); border-color: rgba(255,123,114,.45); }
+  .hint { color: var(--muted); font-weight: 400; }
+  .row { margin-top: 8px; }
+  .row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.primary { background: #1f6feb; border-color: #388bfd; width: 100%; margin-top: 12px; padding: 9px 12px; font-weight: 600; }
+  .btn.primary:hover:not(:disabled) { background: #2b7bf5; }
+  .btn.ghost { background: transparent; font-size: 12px; padding: 5px 10px; }
+  .kbd { font-family: var(--mono); font-weight: 400; font-size: 11px; opacity: .75; margin-left: 8px; }
+  .error { color: var(--bad); font-size: 12px; margin-top: 8px; min-height: 0; white-space: pre-wrap; }
+  .quick { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+  .quick-btn {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    text-align: left; background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; cursor: pointer;
+  }
+  .quick-btn:hover { border-color: var(--accent); background: var(--panel2); }
+  .q-title { font-weight: 600; font-size: 13px; }
+  .q-hint { font-family: var(--mono); font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+  .note { font-size: 12px; color: var(--muted); margin: 12px 0 0; }
+  code { font-family: var(--mono); font-size: 11px; color: #c9d1d9; background: var(--panel); padding: 1px 4px; border-radius: 4px; }
+  .log { flex: 1 1 auto; overflow-y: auto; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .empty { color: var(--muted); padding: 28px 8px; text-align: center; }
+  .txn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px 10px;
+  }
+  .txn.has-error { border-color: rgba(255,123,114,.5); }
+  .txn-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; margin-bottom: 6px; }
+  .tid { font-family: var(--mono); color: var(--muted); }
+  .ttime { font-family: var(--mono); color: var(--muted); }
+  .src { font-size: 10px; font-weight: 700; letter-spacing: .05em; border-radius: 999px; padding: 1px 7px; border: 1px solid var(--border); color: var(--muted); }
+  .src.ui { color: var(--accent); border-color: rgba(88,166,255,.45); background: rgba(88,166,255,.1); }
+  .src.agent { color: #d2a8ff; border-color: rgba(210,168,255,.45); background: rgba(210,168,255,.1); }
+  .src.api { color: var(--warn); border-color: rgba(210,153,34,.45); background: rgba(210,153,34,.1); }
+  .tlabel { color: var(--text); }
+  .tright { margin-left: auto; color: var(--muted); white-space: nowrap; }
+  .terr { color: var(--bad); font-size: 12px; margin: 4px 0 6px; overflow-wrap: anywhere; }
+  .io { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 6px; margin-top: 5px; align-items: start; }
+  .dir { font-family: var(--mono); font-size: 12px; font-weight: 700; padding-top: 1px; }
+  .txdir { color: var(--tx); }
+  .rxdir { color: var(--rx); }
+  .iobody { min-width: 0; }
+  .bytes { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+  .io:first-of-type .bytes { color: var(--tx); }
+  .none { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .frame { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font-size: 12px; margin-top: 3px; color: var(--muted); }
+  .ftag { color: var(--muted); }
+  .pay { color: var(--text); }
+  .ascii { color: #a5d6ff; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--bad); }
+  .frame.rest .pay { color: var(--warn); }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    .send-panel { border-right: none; border-bottom: 1px solid var(--border); }
+    .log-panel { min-height: 55vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot" id="statusDot"></span> pop-com <span class="sub">OP-COM USB V2 · консоль</span></div>
+  <div class="status" id="statusText">подключение к серверу…</div>
+  <div class="actions">
+    <button class="btn ghost" id="btnReopen" title="Закрыть и открыть порт заново (DTR/RTS как в opencom)">Переоткрыть порт</button>
+    <button class="btn ghost" id="btnClear" title="Очистить историю транзакций">Очистить лог</button>
+  </div>
+</header>
+<main>
+  <section class="panel send-panel">
+    <h2>Отправить</h2>
+    <div class="tabs">
+      <button class="tab active" id="tabPayload" data-mode="payload">Payload (checksum сам)</button>
+      <button class="tab" id="tabRaw" data-mode="raw">Сырой кадр</button>
+    </div>
+    <label for="bytesInput">Байты (hex) <span class="hint" id="inputHint">payload без заголовка и контрольной суммы</span></label>
+    <input id="bytesInput" class="mono" placeholder="AB  или  20 07" autocomplete="off" spellcheck="false">
+    <div class="preview" id="framePreview">Введите payload в hex, например: 20 07</div>
+    <div class="row">
+      <label for="modeSelect">Режим отправки</label>
+      <select id="modeSelect">
+        <option value="bytewise">побайтно + Drain (рабочий)</option>
+        <option value="whole">целиком (диагностика)</option>
+      </select>
+    </div>
+    <div class="row two">
+      <div>
+        <label for="timeoutInput">Таймаут, мс</label>
+        <input id="timeoutInput" type="number" value="400" min="10" max="10000">
+      </div>
+      <div>
+        <label for="quietInput">Тишина, мс</label>
+        <input id="quietInput" type="number" value="30" min="5" max="2000">
+      </div>
+    </div>
+    <label for="labelInput">Подпись (необязательно)</label>
+    <input id="labelInput" placeholder="например: ID адаптера" autocomplete="off">
+    <button id="btnSend" class="btn primary">Отправить<span class="kbd">Ctrl+Enter</span></button>
+    <div class="error" id="sendError"></div>
+
+    <h2 style="margin-top:20px">Быстрые команды</h2>
+    <div class="quick" id="quickCommands"></div>
+    <p class="note">Быстрые кнопки подставляют payload — сервер сам соберёт <code>N 00 payload checksum</code>. «Побайтно» — рабочий режим; «целиком» показывает ошибку приёма <code>7F 7F 00</code>.</p>
+  </section>
+  <section class="log-panel">
+    <div class="log-head"><h2>Обмен</h2><span class="muted" id="logInfo"></span></div>
+    <div class="log" id="log"><div class="empty">Пока ничего не отправлялось. Введи payload и нажми «Отправить».</div></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const logEl = $("log");
+  let inputMode = "payload";
+  let lastSeen = 0;
+  let ws = null;
+  let wsReconnectTimer = null;
+  const seen = new Set();
+
+  const QUICK = [
+    { label: "ID адаптера", payload: "ab", hint: "01 00 AB AC → строка OI123456-1234" },
+    { label: "Startup", payload: "20 07", hint: "02 00 20 07 29" },
+    { label: "AA", payload: "aa", hint: "01 00 AA AB → EA 01 64" },
+    { label: "74", payload: "74", hint: "01 00 74 75 → B4 75 00" },
+    { label: "ECU init (KWP StartCommunication)", payload: "02 81 11 F1 81 04", hint: "06 00 02 81 11 F1 81 04 10" },
+    { label: "ECU request (двигатель)", payload: "01 82 11 F1 21 01 A6", hint: "07 00 01 82 11 F1 21 01 A6 54" }
+  ];
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function parseHex(str) {
+    let clean = "";
+    const tokens = str.trim().split(/[\s,:_-]+/);
+    for (const tok of tokens) {
+      if (!tok) continue;
+      let t = tok;
+      if (/^0x/i.test(t)) t = t.slice(2);
+      if (!/^[0-9a-fA-F]*$/.test(t)) throw new Error("Некорректный hex: " + tok);
+      clean += t;
+    }
+    if (clean.length % 2 !== 0) throw new Error("Нечётное число hex-цифр (" + clean.length + ")");
+    const out = [];
+    for (let i = 0; i < clean.length; i += 2) out.push(parseInt(clean.slice(i, i + 2), 16));
+    return out;
+  }
+
+  function hex(bytes) {
+    return Array.from(bytes, (b) => b.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+  }
+
+  function buildFrame(payload) {
+    const frame = [payload.length & 0xff, 0x00, ...payload];
+    let sum = 0;
+    for (const b of frame) sum = (sum + b) & 0xff;
+    frame.push(sum);
+    return frame;
+  }
+
+  function setMode(mode) {
+    inputMode = mode;
+    $("tabPayload").classList.toggle("active", mode === "payload");
+    $("tabRaw").classList.toggle("active", mode === "raw");
+    if (mode === "payload") {
+      $("inputHint").textContent = "payload без заголовка и контрольной суммы";
+      $("bytesInput").placeholder = "AB  или  20 07";
+    } else {
+      $("inputHint").textContent = "полный кадр [N][00][payload][checksum] как есть";
+      $("bytesInput").placeholder = "02 00 20 07 29";
+    }
+    updatePreview();
+  }
+
+  function updatePreview() {
+    const el = $("framePreview");
+    el.className = "preview";
+    const val = $("bytesInput").value.trim();
+    if (!val) {
+      el.textContent = inputMode === "payload"
+        ? "Введите payload в hex, например: 20 07"
+        : "Введите полный кадр в hex, например: 02 00 20 07 29";
+      return;
+    }
+    let bytes;
+    try {
+      bytes = parseHex(val);
+    } catch (e) {
+      el.className = "preview bad";
+      el.textContent = e.message;
+      return;
+    }
+    if (!bytes.length) {
+      el.textContent = "нет байт";
+      return;
+    }
+    if (inputMode === "payload") {
+      if (bytes.length > 255) {
+        el.className = "preview bad";
+        el.textContent = "payload длиннее 255 байт";
+        return;
+      }
+      const frame = buildFrame(bytes);
+      const cs = frame[frame.length - 1].toString(16).toUpperCase().padStart(2, "0");
+      el.textContent = "Кадр: " + hex(frame) + "  ·  N=" + bytes.length + "  ·  checksum=" + cs;
+    } else {
+      let msg = "Сырой кадр: " + bytes.length + " байт — " + hex(bytes);
+      if (bytes.length >= 3 && bytes[0] + 3 === bytes.length && bytes[1] === 0) {
+        let sum = 0;
+        for (let i = 0; i < bytes.length - 1; i++) sum = (sum + bytes[i]) & 0xff;
+        msg += "  ·  N=" + bytes[0] + "  ·  checksum " + (sum === bytes[bytes.length - 1] ? "OK" : "BAD");
+      } else {
+        msg += "  ·  формат [N][00][payload][checksum] не распознан";
+      }
+      el.textContent = msg;
+    }
+  }
+
+  function updateStatus(st) {
+    if (!st) return;
+    const dot = $("statusDot");
+    const text = $("statusText");
+    if (st.open) {
+      dot.className = "dot ok";
+      let m = "";
+      if (st.modem) {
+        m = " · CTS:" + (st.modem.cts ? 1 : 0) + " DSR:" + (st.modem.dsr ? 1 : 0) +
+            " RI:" + (st.modem.ri ? 1 : 0) + " DCD:" + (st.modem.dcd ? 1 : 0);
+      }
+      text.textContent = st.port + " · " + st.baud + " 8N1 · DTR:" + (st.dtr ? 1 : 0) +
+        " RTS:" + (st.rts ? 1 : 0) + m;
+      text.title = st.last_error || "";
+    } else {
+      dot.className = "dot err";
+      text.textContent = st.port + " закрыт" + (st.last_error ? " · " + st.last_error : "");
+      text.title = "";
+    }
+  }
+
+  function frameRow(f, i) {
+    const ascii = f.payload_ascii || "";
+    const printable = (ascii.match(/[ -~]/g) || []).length;
+    const asciiHtml = printable >= 3 ? '<span class="ascii">|' + esc(ascii) + "|</span>" : "";
+    const ok = f.header_ok && f.checksum_ok;
+    const csBadge = '<span class="' + (ok ? "ok" : "bad") + '">cs ' + esc(f.checksum) + " " + (ok ? "✓" : "✗") + "</span>";
+    const hdr = f.header_ok ? "" : ' <span class="bad">header!=00</span>';
+    return '<div class="frame"><span class="ftag">кадр ' + (i + 1) + '</span><span class="mut">N=' + f.n +
+      '</span><span class="pay">' + esc(f.payload_hex || "—") + "</span>" + asciiHtml + csBadge + hdr + "</div>";
+  }
+
+  function renderTxn(t) {
+    const d = new Date(t.time_ms || Date.parse(t.time));
+    const ts = d.toLocaleTimeString("ru-RU", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0");
+    const srcClass = ["ui", "api", "agent"].includes(t.source) ? t.source : "other";
+    const srcName = ({ ui: "UI", api: "API", agent: "АГЕНТ" })[t.source] || t.source;
+    const txFrames = (t.tx_frames || []).map(frameRow).join("");
+    const rxFrames = (t.rx_frames || []).map(frameRow).join("");
+    let rxBody;
+    if (!t.rx_hex) {
+      rxBody = '<span class="none">нет ответа</span>';
+    } else {
+      rxBody = '<div class="bytes">' + esc(t.rx_hex) + "</div>" + rxFrames;
+      if (t.rx_rest_hex) {
+        rxBody += '<div class="frame rest"><span class="ftag">остаток</span><span class="pay">' + esc(t.rx_rest_hex) + "</span></div>";
+      }
+    }
+    const right = [];
+    if (t.rx_hex) right.push("ответ через " + t.rx_first_ms + " мс");
+    right.push("всего " + t.duration_ms + " мс");
+    return '<article class="txn' + (t.error ? " has-error" : "") + '" data-id="' + t.id + '">' +
+      '<div class="txn-head"><span class="tid">#' + t.id + '</span><span class="ttime">' + ts +
+      '</span><span class="src ' + srcClass + '">' + esc(srcName) + '</span><span class="tlabel">' + esc(t.label || "") +
+      '</span><span class="tright">' + right.join(" · ") + "</span></div>" +
+      (t.error ? '<div class="terr">⚠ ' + esc(t.error) + "</div>" : "") +
+      '<div class="io"><span class="dir txdir">TX →</span><div class="iobody"><div class="bytes">' + esc(t.tx_hex) +
+      "</div>" + txFrames + "</div></div>" +
+      '<div class="io"><span class="dir rxdir">RX ←</span><div class="iobody">' + rxBody + "</div></div>" +
+      "</article>";
+  }
+
+  function renderEmpty() {
+    logEl.innerHTML = '<div class="empty">Пока ничего не отправлялось. Введи payload и нажми «Отправить».</div>';
+  }
+
+  function setLogInfo(status) {
+    if (!status) return;
+    $("logInfo").textContent = "последняя #" + lastSeen + " · на экране " + seen.size + " · в истории " + status.transactions;
+  }
+
+  function addTransaction(t) {
+    if (!t || seen.has(t.id)) return;
+    seen.add(t.id);
+    if (t.id > lastSeen) lastSeen = t.id;
+    const empty = logEl.querySelector(".empty");
+    if (empty) empty.remove();
+    logEl.insertAdjacentHTML("afterbegin", renderTxn(t));
+  }
+
+  function handleWSMessage(msg) {
+    switch (msg.type) {
+      case "snapshot": {
+        seen.clear();
+        lastSeen = 0;
+        logEl.innerHTML = "";
+        for (const t of msg.transactions || []) addTransaction(t);
+        if (!seen.size) renderEmpty();
+        updateStatus(msg.status);
+        setLogInfo(msg.status);
+        break;
+      }
+      case "transaction":
+        updateStatus(msg.status);
+        addTransaction(msg.transaction);
+        setLogInfo(msg.status);
+        break;
+      case "cleared":
+        seen.clear();
+        lastSeen = 0;
+        renderEmpty();
+        updateStatus(msg.status);
+        setLogInfo(msg.status);
+        break;
+      case "status":
+        updateStatus(msg.status);
+        break;
+    }
+  }
+
+  function connectWS() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(proto + "//" + location.host + "/api/ws");
+    ws.onopen = () => {
+      $("sendError").textContent = "";
+    };
+    ws.onmessage = (ev) => {
+      try {
+        handleWSMessage(JSON.parse(ev.data));
+      } catch (e) {
+        console.error("ws message:", e);
+      }
+    };
+    ws.onclose = () => {
+      ws = null;
+      $("statusDot").className = "dot err";
+      $("statusText").textContent = "нет связи с сервером (WebSocket), переподключение…";
+      clearTimeout(wsReconnectTimer);
+      wsReconnectTimer = setTimeout(connectWS, 1000);
+    };
+    ws.onerror = () => {
+      if (ws) {
+        try { ws.close(); } catch (e) {}
+      }
+    };
+  }
+
+  async function sendCurrent(labelOverride) {
+    $("sendError").textContent = "";
+    const val = $("bytesInput").value.trim();
+    let bytes;
+    try {
+      if (!val) throw new Error("Введите байты в hex");
+      bytes = parseHex(val);
+      if (!bytes.length) throw new Error("Введите байты в hex");
+    } catch (e) {
+      $("sendError").textContent = e.message;
+      return;
+    }
+    const body = {
+      source: "ui",
+      label: labelOverride || $("labelInput").value.trim() || (inputMode === "payload" ? "payload" : "raw"),
+      timeout_ms: Number($("timeoutInput").value) || 400,
+      quiet_ms: Number($("quietInput").value) || 30,
+      mode: $("modeSelect").value
+    };
+    if (inputMode === "payload") {
+      if (bytes.length > 255) {
+        $("sendError").textContent = "payload длиннее 255 байт";
+        return;
+      }
+      body.payload_hex = hex(bytes);
+    } else {
+      body.raw_hex = hex(bytes);
+    }
+    const btn = $("btnSend");
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        $("sendError").textContent = j.error || ("HTTP " + res.status);
+      }
+      if (j && j.transaction) {
+        addTransaction(j.transaction);
+      } else if (res.ok && j && j.id) {
+        addTransaction(j);
+      }
+    } catch (e) {
+      $("sendError").textContent = "Ошибка сети: " + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Tabs
+  $("tabPayload").addEventListener("click", () => setMode("payload"));
+  $("tabRaw").addEventListener("click", () => setMode("raw"));
+  $("bytesInput").addEventListener("input", updatePreview);
+  $("bytesInput").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      sendCurrent();
+    }
+  });
+  $("btnSend").addEventListener("click", () => sendCurrent());
+
+  // Quick commands
+  const quickEl = $("quickCommands");
+  QUICK.forEach((q) => {
+    const btn = document.createElement("button");
+    btn.className = "quick-btn";
+    btn.type = "button";
+    btn.innerHTML = '<span class="q-title">' + esc(q.label) + '</span><span class="q-hint">' + esc(q.hint) + "</span>";
+    btn.addEventListener("click", () => {
+      setMode("payload");
+      $("bytesInput").value = q.payload;
+      $("labelInput").value = q.label;
+      updatePreview();
+      sendCurrent(q.label);
+    });
+    quickEl.appendChild(btn);
+  });
+
+  $("btnClear").addEventListener("click", async () => {
+    try {
+      const res = await fetch("/api/clear", { method: "POST" });
+      if (res.ok) {
+        seen.clear();
+        lastSeen = 0;
+        renderEmpty();
+        $("logInfo").textContent = "";
+      }
+    } catch (e) {
+      $("sendError").textContent = "Ошибка сети: " + e.message;
+    }
+  });
+
+  $("btnReopen").addEventListener("click", async () => {
+    const btn = $("btnReopen");
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/reopen", { method: "POST" });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        $("sendError").textContent = j.error || ("HTTP " + res.status);
+        if (j.status) updateStatus(j.status);
+      } else {
+        $("sendError").textContent = "";
+        updateStatus(j);
+      }
+    } catch (e) {
+      $("sendError").textContent = "Ошибка сети: " + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  setMode("payload");
+  connectWS();
+})();
+</script>
+</body>
+</html>
