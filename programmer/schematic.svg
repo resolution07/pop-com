@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1150" viewBox="0 0 1600 1150">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 3; }
+      .arduino { fill: #e0f2fe; stroke: #0369a1; stroke-width: 3; }
+      .pic { fill: #fef3c7; stroke: #b45309; stroke-width: 3; }
+      .psu { fill: #fee2e2; stroke: #b91c1c; stroke-width: 3; }
+      .comp { fill: #ffffff; stroke: #1f2937; stroke-width: 2.5; }
+      .wire { fill: none; stroke: #1f2937; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .sig { fill: none; stroke: #2563eb; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+      .pwr { fill: none; stroke: #dc2626; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+      .gnd { fill: none; stroke: #111827; stroke-width: 3; stroke-linecap: round; }
+      .thick { stroke-width: 4; }
+      .title { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 27px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 16px; fill: #374151; }
+      .h { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .l { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 17px; fill: #111827; }
+      .s { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 14px; fill: #374151; }
+      .mono { font-family: 'DejaVu Sans Mono', monospace; font-size: 15px; fill: #111827; }
+      .monob { font-family: 'DejaVu Sans Mono', monospace; font-size: 15px; font-weight: 700; fill: #111827; }
+      .red { fill: #dc2626; }
+      .blue { fill: #2563eb; }
+      .note { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 15px; fill: #1f2937; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1600" height="1150"/>
+
+  <!-- ===================== Title ===================== -->
+  <text x="40" y="42" class="title">OP-COM USB V2 — схема HV ICSP программатора (Arduino Uno → PIC18F458)</text>
+  <text x="40" y="70" class="subtitle">Все земли (значок GND) соединить вместе: Arduino GND + БП GND + OP-COM GND. Пересечение линий без точки — не соединение.</text>
+
+  <!-- ===================== Arduino Uno ===================== -->
+  <rect class="arduino" x="40" y="250" width="260" height="570" rx="18"/>
+  <text x="170" y="292" text-anchor="middle" class="h">Arduino Uno</text>
+  <text x="170" y="318" text-anchor="middle" class="s">USB → ПК (питание 5 В)</text>
+  <text x="170" y="342" text-anchor="middle" class="s">скетч icsp_uno.ino</text>
+
+  <text x="286" y="334" text-anchor="end" class="monob">D2</text>
+  <text x="286" y="394" text-anchor="end" class="monob">D3</text>
+  <text x="286" y="514" text-anchor="end" class="monob">D4</text>
+  <text x="286" y="674" text-anchor="end" class="monob">D5</text>
+  <text x="286" y="754" text-anchor="end" class="monob">GND</text>
+
+  <text x="60" y="430" class="s">D2 = PGC</text>
+  <text x="60" y="455" class="s">D3 = PGD</text>
+  <text x="60" y="600" class="s">D4 = управление VPP</text>
+  <text x="60" y="625" class="s">(HIGH = 12 В на MCLR)</text>
+  <text x="60" y="770" class="s">D5 = MCLR low-side</text>
+  <text x="60" y="795" class="s">(HIGH = прижать MCLR к GND)</text>
+
+  <!-- Arduino GND local ground -->
+  <path class="gnd" d="M 300 760 L 330 760 L 330 800"/>
+  <path class="gnd" d="M 312 800 L 348 800 M 317 808 L 343 808 M 322 816 L 338 816"/>
+  <text x="356" y="818" class="s">GND</text>
+
+  <!-- ===================== PGC / PGD lines ===================== -->
+  <path class="sig" d="M 300 340 L 380 340"/>
+  <rect class="comp" x="380" y="329" width="80" height="22" rx="3"/>
+  <text x="420" y="321" text-anchor="middle" class="s">R_PGC 330 Ω</text>
+  <path class="sig" d="M 460 340 L 1180 340"/>
+
+  <path class="sig" d="M 300 400 L 380 400"/>
+  <rect class="comp" x="380" y="389" width="80" height="22" rx="3"/>
+  <text x="420" y="381" text-anchor="middle" class="s">R_PGD 330 Ω</text>
+  <path class="sig" d="M 460 400 L 1180 400"/>
+
+  <!-- ===================== +12V PSU ===================== -->
+  <rect class="psu" x="1000" y="75" width="330" height="110" rx="14"/>
+  <text x="1165" y="108" text-anchor="middle" class="h">Лабораторный БП</text>
+  <text x="1165" y="132" text-anchor="middle" class="l">12.0 В, лимит тока 50 мА</text>
+  <text x="1165" y="160" text-anchor="middle" class="s">+12 В только на эмиттер Q2</text>
+
+  <path class="pwr" d="M 1000 110 L 760 110 L 760 275"/>
+  <text x="886" y="100" text-anchor="middle" class="s red">+12 В</text>
+
+  <path class="gnd" d="M 1000 155 L 960 155 L 960 190"/>
+  <path class="gnd" d="M 942 190 L 978 190 M 948 198 L 972 198 M 954 206 L 966 206"/>
+  <text x="930" y="216" text-anchor="end" class="s">GND БП</text>
+
+  <!-- ===================== Q1: NPN VPP driver ===================== -->
+  <path class="sig" d="M 300 520 L 345 520"/>
+  <rect class="comp" x="345" y="509" width="70" height="22" rx="3"/>
+  <text x="380" y="501" text-anchor="middle" class="s">R1 1 кОм</text>
+  <path class="sig" d="M 415 520 L 460 520"/>
+
+  <!-- R2 pulldown from Q1 base node -->
+  <circle cx="440" cy="520" r="5" fill="#1f2937"/>
+  <path class="sig" d="M 440 520 L 440 620"/>
+  <rect class="comp" x="429" y="620" width="22" height="80" rx="3"/>
+  <path class="sig" d="M 440 700 L 440 770"/>
+  <path class="gnd" d="M 422 770 L 458 770 M 427 778 L 453 778 M 432 786 L 448 786"/>
+  <text x="420" y="612" text-anchor="end" class="s">R2 10 кОм</text>
+
+  <!-- Q1 NPN symbol -->
+  <g transform="translate(520,520)">
+    <path class="sig" d="M -60 0 L -20 0"/>
+    <line x1="-20" y1="-26" x2="-20" y2="26" stroke="#1f2937" stroke-width="4.5"/>
+    <path class="sig" d="M -20 -13 L 0 -55"/>
+    <path class="sig" d="M -20 13 L 0 55"/>
+    <polygon points="0,55 -13,46 -3,36" fill="#2563eb"/>
+    <text x="9" y="-46" class="s">C</text>
+    <text x="-54" y="-8" class="s">B</text>
+    <text x="9" y="58" class="s">E</text>
+    <text x="-190" y="-95" class="monob">Q1 NPN</text>
+    <text x="-190" y="-77" class="s">BC547 / 2N2222</text>
+  </g>
+  <!-- Q1 emitter to GND -->
+  <path class="gnd" d="M 520 575 L 520 600"/>
+  <path class="gnd" d="M 502 600 L 538 600 M 507 608 L 533 608 M 512 616 L 528 616"/>
+  <!-- Q1 collector to Q2 base -->
+  <path class="sig" d="M 520 465 L 520 330 L 700 330"/>
+
+  <!-- ===================== Q2: PNP VPP switch ===================== -->
+  <g transform="translate(760,330)">
+    <path class="sig" d="M -60 0 L -20 0"/>
+    <line x1="-20" y1="-26" x2="-20" y2="26" stroke="#1f2937" stroke-width="4.5"/>
+    <path class="pwr" d="M -20 -13 L 0 -55"/>
+    <path class="pwr" d="M -20 13 L 0 55"/>
+    <!-- PNP arrow on emitter pointing toward base bar -->
+    <polygon points="-18,-12 -4,-28 -11,-32" fill="#dc2626"/>
+    <text x="9" y="-46" class="s red">E</text>
+    <text x="-54" y="-8" class="s">B</text>
+    <text x="9" y="58" class="s">C</text>
+    <text x="25" y="-22" class="monob">Q2 PNP</text>
+    <text x="25" y="-2" class="s">BC557 / 2N3906</text>
+  </g>
+
+  <!-- R3 pull-up on Q2 base -->
+  <circle cx="760" cy="200" r="5" fill="#1f2937"/>
+  <path class="pwr" d="M 760 200 L 700 200 L 700 225"/>
+  <rect class="comp" x="689" y="225" width="22" height="70" rx="3"/>
+  <path class="pwr" d="M 700 295 L 700 330"/>
+  <circle cx="700" cy="330" r="5" fill="#1f2937"/>
+  <text x="678" y="266" text-anchor="end" class="s">R3 10 кОм</text>
+
+  <!-- Q2 collector -> R4 -> MCLR/VPP node -->
+  <path class="pwr" d="M 760 385 L 760 392"/>
+  <path class="pwr" d="M 760 408 L 760 430 L 800 430"/>
+  <rect class="comp" x="800" y="419" width="80" height="22" rx="3"/>
+  <text x="840" y="412" text-anchor="middle" class="s">R4 1 кОм</text>
+  <path class="pwr" d="M 880 430 L 980 430 L 980 480 L 1180 480"/>
+  <circle cx="980" cy="480" r="5" fill="#1f2937"/>
+  <text x="1060" y="466" text-anchor="middle" class="s red">VPP / MCLR (pin 18)</text>
+
+  <!-- ===================== Q3: NPN MCLR low-side ===================== -->
+  <path class="sig" d="M 300 680 L 345 680"/>
+  <rect class="comp" x="345" y="669" width="70" height="22" rx="3"/>
+  <text x="380" y="661" text-anchor="middle" class="s">R5 1 кОм</text>
+  <path class="sig" d="M 415 680 L 470 680 L 470 700 L 500 700"/>
+
+  <!-- R7 pulldown from Q3 base node -->
+  <circle cx="470" cy="700" r="5" fill="#1f2937"/>
+  <path class="sig" d="M 470 700 L 470 740"/>
+  <rect class="comp" x="459" y="740" width="22" height="80" rx="3"/>
+  <path class="sig" d="M 470 820 L 470 870"/>
+  <path class="gnd" d="M 452 870 L 488 870 M 457 878 L 483 878 M 462 886 L 478 886"/>
+  <text x="492" y="830" class="s">R7 10 кОм</text>
+
+  <!-- Q3 NPN symbol -->
+  <g transform="translate(560,700)">
+    <path class="sig" d="M -60 0 L -20 0"/>
+    <line x1="-20" y1="-26" x2="-20" y2="26" stroke="#1f2937" stroke-width="4.5"/>
+    <path class="sig" d="M -20 -13 L 0 -55"/>
+    <path class="sig" d="M -20 13 L 0 55"/>
+    <polygon points="0,55 -13,46 -3,36" fill="#2563eb"/>
+    <text x="9" y="-46" class="s">C</text>
+    <text x="-54" y="-8" class="s">B</text>
+    <text x="9" y="58" class="s">E</text>
+    <text x="25" y="-22" class="monob">Q3 NPN</text>
+    <text x="25" y="-2" class="s">BC547 / 2N2222</text>
+  </g>
+  <!-- Q3 emitter to GND -->
+  <path class="gnd" d="M 560 755 L 560 775"/>
+  <path class="gnd" d="M 542 775 L 578 775 M 547 783 L 573 783 M 552 791 L 568 791"/>
+  <!-- Q3 collector through R6 to MCLR/VPP node -->
+  <path class="sig" d="M 560 645 L 560 600 L 620 600"/>
+  <rect class="comp" x="620" y="589" width="80" height="22" rx="3"/>
+  <text x="660" y="581" text-anchor="middle" class="s">R6 220 Ω</text>
+  <path class="sig" d="M 700 600 L 980 600 L 980 480"/>
+
+  <!-- ===================== PIC18F458 ===================== -->
+  <rect class="pic" x="1180" y="240" width="370" height="560" rx="18"/>
+  <text x="1365" y="278" text-anchor="middle" class="h">PIC18F458-1/PT</text>
+  <text x="1365" y="301" text-anchor="middle" class="s">TQFP-44 · плата OP-COM USB V2</text>
+
+  <!-- VDD: only inside label (no wire) -->
+  <text x="1195" y="320" class="mono">VDD — pin 7, 28 (+5 В от USB OP-COM)</text>
+
+  <!-- PGC -->
+  <circle cx="1180" cy="340" r="5" fill="#1f2937" display="none"/>
+  <text x="1195" y="352" class="mono">PGC / RB6 — pin 16</text>
+
+  <!-- PGD -->
+  <text x="1195" y="412" class="mono">PGD / RB7 — pin 17</text>
+
+  <!-- MCLR / VPP -->
+  <text x="1195" y="492" class="monob">MCLR / VPP — pin 18</text>
+
+  <!-- PGM stub -->
+  <path class="wire" d="M 1180 560 L 1135 560"/>
+  <text x="1120" y="566" text-anchor="end" class="s">не используется</text>
+  <text x="1195" y="572" class="mono">PGM / RB5 — pin 15</text>
+
+  <!-- VSS to GND -->
+  <path class="gnd" d="M 1180 720 L 1140 720 L 1140 735"/>
+  <path class="gnd" d="M 1122 735 L 1158 735 M 1127 743 L 1153 743 M 1132 751 L 1148 751"/>
+  <text x="1195" y="732" class="mono">VSS — pin 6, 29</text>
+
+  <text x="1365" y="655" text-anchor="middle" class="s">Питание PIC — от USB OP-COM (5 В)</text>
+  <text x="1365" y="680" text-anchor="middle" class="s">VDD = pin 7, 28; VSS = pin 6, 29</text>
+  <text x="1365" y="705" text-anchor="middle" class="s">VPP = 9.0…13.25 В (у нас ~12 В)</text>
+
+  <!-- ===================== Notes box ===================== -->
+  <rect x="40" y="925" width="1520" height="212" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="60" y="952" class="h" font-size="18">Спецификация и порядок пайки</text>
+  <text x="60" y="978" class="note">• Q1, Q3 — NPN (BC547 / 2N2222), Q2 — PNP (BC557 / 2N3906 / 2N2907). Цоколёвка зависит от корпуса/партии — обязательно проверить даташит перед пайкой!</text>
+  <text x="60" y="1002" class="note">• R1 = 1 кОм (база Q1), R2 = 10 кОм (pulldown базы Q1), R3 = 10 кОм (подтяжка базы Q2 к +12 В), R4 = 1 кОм (VPP), R5 = 1 кОм (база Q3),</text>
+  <text x="76" y="1022" class="note">R6 = 220 Ом (MCLR low-side), R7 = 10 кОм (pulldown базы Q3), R_PGC и R_PGD = 220–330 Ом (последовательно с PGC/PGD).</text>
+  <text x="60" y="1046" class="note">• БП: 12.0 В, ограничение тока 50 мА. +12 В — только на эмиттер Q2; GND БП — общая земля с Arduino и OP-COM. Все точки GND соединить в одну.</text>
+  <text x="60" y="1070" class="note">• D4 = HIGH → Q2 открывается → ~12 В на MCLR/VPP (pin 18). D5 = HIGH → Q3 прижимает MCLR к земле. НИКОГДА D4 и D5 одновременно (в скетче защита).</text>
+  <text x="60" y="1094" class="note">• Питание OP-COM — от его собственного USB (5 В). Не подавать 5 В с Arduino на VDD PIC. PGC (pin 16) и PGD (pin 17) — через 220–330 Ом; PGM (pin 15) не подключать.</text>
+  <text x="60" y="1118" class="note">• До подачи питания прозвонить мультиметром: +12 В не должно замыкаться на GND/другие выводы; VPP выкл. → на MCLR/VPP ~4.3–5 В, VPP вкл. → ~11–12 В.</text>
+</svg>
